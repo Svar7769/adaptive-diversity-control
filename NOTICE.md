@@ -5,7 +5,7 @@
 Files whose header reads `SPDX-License-Identifier: MIT` are
 Copyright (c) 2026 Svar Rajankumar Patel and are licensed under the MIT License
 in [`LICENSE`](LICENSE). This includes the Extremum Seeking Control (ESC)
-controller and callback, the task runners, and everything under `experimental/`.
+controller and callback, and the task runners.
 
 ## Code from DiCo (ProrokLab)
 

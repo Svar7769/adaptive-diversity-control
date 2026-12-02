@@ -102,8 +102,9 @@ class TagCurriculum(Callback):
             simple_tag_freeze_policy_after_frames=self.n_frames_train,
             simple_tag_freeze_policy=self.simple_tag_freeze_policy,
         )
-        # Make agent group homogeneous
-        policy = self.experiment.group_policies["agents"]
+        # Make agent group homogeneous. Newer VMAS names the green team "agent".
+        self.green_group = "agent" if "agent" in self.experiment.group_policies else "agents"
+        policy = self.experiment.group_policies[self.green_group]
         model = get_het_model(policy)
         # Set the desired SND of the green agent team to 0
         # This is not important as the green agent team is composed of 1 agent
@@ -115,7 +116,7 @@ class TagCurriculum(Callback):
             and not self.activated
             and self.simple_tag_freeze_policy
         ):
-            del self.experiment.train_group_map["agents"]
+            del self.experiment.train_group_map[self.green_group]
             self.activated = True
 
 

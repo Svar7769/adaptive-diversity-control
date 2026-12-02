@@ -1,11 +1,11 @@
-# ESC controller defaults (CDC 2026 paper settings live in the run_navigation /
-# run_balance runners, which override several of these).
+# ESC controller defaults. The paper runners (adico/run_tasks/paper_exp/) start
+# from this file and override several of these.
 #
 # Time is counted in ESC updates: one update per evaluation, so sampling_period = 1
 # and every frequency below is in rad/update.
 # Classical ESC needs both filter cutoffs below the dither frequency
 # (high_pass_cutoff < dither_frequency and low_pass_cutoff < dither_frequency).
-# For values derived from these rules, see adico/run_tasks/run_esc_sweep.py.
+# For values derived from these rules, see adico/run_tasks/esc_sweep.py.
 esc_controller:
   control_group: "agents"
   initial_snd: 0.0
@@ -34,7 +34,7 @@ esc_controller:
   simple_tag_freeze_policy: false
   simple_tag_freeze_policy_after_frames: 1000000
 
-  # ESC v2 options (all off = original controller). See run_esc_sweep.py.
+  # ESC v2 options (all off = original controller). See esc_sweep.py.
   # objective: discounted_return   # sum_return | mean_return | discounted_return
   # objective_gamma: 0.99
   # align_phase: true

@@ -18,7 +18,9 @@ def render_callback(experiment, env: EnvBase, data: TensorDictBase):
     diversity distribution under the evaluation rendering.
 
     """
-    policy = experiment.group_policies["agents"]
+    # "agents" in most tasks; in tag (adversary/agent teams) use the first group
+    group = "agents" if "agents" in experiment.group_policies else next(iter(experiment.group_policies))
+    policy = experiment.group_policies[group]
     model = get_het_model(policy)
     env_index = 0
 

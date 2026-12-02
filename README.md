@@ -16,7 +16,7 @@ git clone https://github.com/Svar7769/adaptive-diversity-control.git
 cd adaptive-diversity-control
 bash scripts/setup_linux.sh
 conda activate adico
-python -m adico.run_tasks.run_esc_sweep --task navigation --smoke   # 1-minute check
+python -m adico.run_tasks.paper_exp.navigation --smoke   # 1-minute check
 ```
 
 Run all commands from inside `adaptive-diversity-control/`.
@@ -25,12 +25,23 @@ Run all commands from inside `adaptive-diversity-control/`.
 
 ```bash
 # Paper experiments
-python -m adico.run_tasks.run_navigation seed=0
-python -m adico.run_tasks.run_balance seed=0
+python -m adico.run_tasks.paper_exp.navigation --seed 0
+python -m adico.run_tasks.paper_exp.balance --seed 0
 
-# Any VMAS task, ESC configs A, B and C
-python -m adico.run_tasks.run_esc_sweep --task dispersion --config all --seed 0
+# Other VMAS tasks, ESC presets A, B and C
+python -m adico.run_tasks.experimental.dispersion --config all --seed 0
 ```
+
+```
+adico/run_tasks/
+  paper_exp/      navigation.py, balance.py (paper ESC settings)
+  experimental/   one file per other VMAS task, plus tag.py
+  esc_sweep.py    ESC presets A/B/C and the rules they are derived from
+  launcher.py     shared command line and training launch
+```
+
+Every runner accepts `--seed`, `--device`, `--smoke`, `--dry-run` and Hydra
+overrides such as `task.n_agents=3`.
 
 Without a Weights & Biases account, add
 `experiment.create_json=true experiment.render=false 'experiment.loggers=[]'`
