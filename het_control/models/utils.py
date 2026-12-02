@@ -1,6 +1,8 @@
 #  Copyright (c) 2024.
 #  ProrokLab (https://www.proroklab.org/)
 #  All rights reserved.
+#
+#  Modified in 2026 by Svar Rajankumar Patel for ADiCo (see NOTICE).
 import torch
 # from torch import nn
 import numpy as np

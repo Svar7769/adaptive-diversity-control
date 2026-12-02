@@ -1,4 +1,6 @@
 #!/bin/bash
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
 # Run with different SND values and agents_with_same_goal configurations
 
 snd_values=(-1)

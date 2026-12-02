@@ -1,3 +1,6 @@
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
+
 """
 Callback for integrating Extremum Seeking Control with BenchMARL experiments.
 Includes state machine for detecting stability and switching between active ESC and steady-state modes.

@@ -1,6 +1,9 @@
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
+
 """
-Runner script for Buzz Wire task with ESC control.
-Updated for the new system path: /home/svarp/Desktop/Projects/ad2c - testEnv/
+Runner script for Ball Trajectory task with ESC control.
+Updated for the new system path.
 """
 from het_control.run import run_experiment
 import yaml
@@ -10,24 +13,24 @@ import os
 # CONFIGURATION - Updated Paths for New System
 # =============================================================================
 
-# Base directory for the project
+# Base project directory
 BASE_DIR = "/home/svarp/Desktop/Projects/ad2c - testEnv/AD2C-Diversity-Testing"
 
 # Paths
 ABS_CONFIG_PATH = f"{BASE_DIR}/het_control/conf"
-CONFIG_NAME = "buzz_wire_ippo_config"
-SAVE_PATH = "/home/svarp/Desktop/Projects/ad2c - testEnv/model_checkpoint/buzz_wire_ippo/"
+CONFIG_NAME = "ball_trajectory_ippo_config"
+SAVE_PATH = "/home/svarp/Desktop/Projects/ad2c - testEnv/model_checkpoint/ball_trajectory_ippo/"
 
 # Training parameters
 MAX_FRAMES = 1_200_000
 CHECKPOINT_INTERVAL = 1_200_000
 
-# Initial SND (matching your reference -1.0 value)
+# Initial SND (matching your reference value)
 DESIRED_SND = -1.0
 
 # Task-specific overrides
 TASK_OVERRIDES = {
-    # Add any specific buzz_wire parameters here if needed
+    # Add any specific parameters for ball_trajectory here if needed
 }
 
 # ESC Controller Configuration
@@ -52,16 +55,17 @@ if __name__ == "__main__":
             with open(ESC_CONFIG_FILE, 'r') as f:
                 esc_config = yaml.safe_load(f)
             
-            # Apply overrides to the 'esc_controller' block in the YAML
+            # Ensure the structure matches your escontroller.yaml
             if 'esc_controller' not in esc_config:
                 esc_config['esc_controller'] = {}
                 
+            # Apply task-specific overrides
             for key, value in ESC_OVERRIDES.items():
                 esc_config['esc_controller'][key] = value
                 print(f"🔧 Overriding ESC parameter: {key} = {value}")
             
-            # Save to a task-specific temporary file to avoid collision
-            temp_esc_config = "/tmp/escontroller_buzz_wire.yaml"
+            # Save to a temporary file for this specific run
+            temp_esc_config = "/tmp/escontroller_ball_trajectory.yaml"
             with open(temp_esc_config, 'w') as f:
                 yaml.dump(esc_config, f)
             
@@ -73,10 +77,10 @@ if __name__ == "__main__":
         esc_config_to_use = ESC_CONFIG_FILE
     
     print(f"{'='*80}")
-    print(f"🎯 Running Buzz Wire Task")
+    print(f"🎯 Running Ball Trajectory Task")
     print(f"{'='*80}\n")
     
-    # Execute via the reusable run_experiment function from run.py
+    # Call the reusable runner from run.py
     run_experiment(
         config_path=ABS_CONFIG_PATH,
         config_name=CONFIG_NAME,

@@ -1,3 +1,6 @@
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
+
 from typing import Optional
 import torch
 from tensordict import TensorDictBase

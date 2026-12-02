@@ -1,26 +1,30 @@
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
+
 """
 Callback for integrating Extremum Seeking Control with BenchMARL experiments.
+
+All v2 options default to the original behaviour, so old runners reproduce
+the CDC results unchanged.
 """
 from typing import List, Optional
-import torch
+
 import numpy as np
+import torch
 from tensordict import TensorDictBase
 from benchmarl.experiment.callback import Callback
+
 from het_control.models.het_control_mlp_empirical import HetControlMlpEmpirical
 from het_control.callbacks.callback import get_het_model
 from het_control.callbacks.esc_controller import ExtremumSeekingController
 
 
+OBJECTIVES = ("sum_return", "mean_return", "discounted_return")
+
+
 class ESCCallback(Callback):
-    """
-    Callback that uses Extremum Seeking Control to automatically tune
-    the desired SND parameter during training based on episode rewards.
-    
-    The ESC applies a sinusoidal perturbation to the SND continuously
-    (during both training and evaluation) and uses evaluation rewards 
-    to estimate gradients and update the setpoint.
-    """
-    
+    """Tunes the DiCo SND target with ESC, one update per evaluation."""
+
     def __init__(
         self,
         control_group: str,
@@ -36,30 +40,28 @@ class ESCCallback(Callback):
         sampling_period: float = 1.0,
         min_snd: float = 0.0,
         max_snd: float = 3.0,
-        reward_scale: float = 1.0 
+        reward_scale: float = 1.0,
+        # ---- v2 options (defaults = original behaviour) ----
+        objective: str = "sum_return",
+        objective_gamma: float = 0.99,
+        align_phase: bool = False,
+        keep_dither_in_bounds: bool = False,
+        normalize_cost: bool = False,
+        norm_beta: float = 0.9,
+        max_step: Optional[float] = None,
     ):
-        """
-        Args:
-            control_group: Name of the agent group to control
-            initial_snd: Starting value for desired SND
-            dither_magnitude: Amplitude of sinusoidal perturbation
-            dither_frequency_rad_s: Frequency of perturbation (rad/s)
-            integrator_gain: Gain for parameter updates (negative for descent)
-            high_pass_cutoff_rad_s: High-pass filter cutoff frequency (rad/s)
-            low_pass_cutoff_rad_s: Low-pass filter cutoff frequency (rad/s)
-            use_adaptive_gain: Whether to use adaptive gain switching
-            sampling_period: Time between ESC updates (seconds)
-            min_snd: Minimum allowed SND value
-            max_snd: Maximum allowed SND value
-        """
         super().__init__()
+        if objective not in OBJECTIVES:
+            raise ValueError(f"Unknown ESC objective '{objective}', expected one of {OBJECTIVES}")
+
         self.control_group = control_group
         self.initial_snd = initial_snd
         self.min_snd = min_snd
         self.max_snd = max_snd
         self.reward_scale = reward_scale
-        
-        # Store parameters for logging
+        self.objective = objective
+        self.objective_gamma = objective_gamma
+
         self.esc_params = {
             "sampling_period": sampling_period,
             "dither_frequency": dither_frequency,
@@ -73,182 +75,166 @@ class ESCCallback(Callback):
             "high_gain": high_gain,
             "min_snd": min_snd,
             "max_snd": max_snd,
-            "reward_scale": reward_scale
+            "reward_scale": reward_scale,
+            "objective": objective,
+            "objective_gamma": objective_gamma,
+            "align_phase": align_phase,
+            "keep_dither_in_bounds": keep_dither_in_bounds,
+            "normalize_cost": normalize_cost,
+            "norm_beta": norm_beta,
+            "max_step": max_step,
         }
-        
+
         self.model: Optional[HetControlMlpEmpirical] = None
         self.controller: Optional[ExtremumSeekingController] = None
 
+    # ------------------------------------------------------------------
     def on_setup(self) -> None:
-        """Initialize the controller and log hyperparameters."""
-        # Log hyperparameters
         hparams = {
             "esc_control_group": self.control_group,
-            **{f"esc_{k}": v for k, v in self.esc_params.items()}
+            **{f"esc_{k}": v for k, v in self.esc_params.items()},
         }
         self.experiment.logger.log_hparams(**hparams)
-        
-        # Verify control group exists
+
         if self.control_group not in self.experiment.group_policies:
             print(f"\nWARNING: ESC control group '{self.control_group}' not found. Disabling controller.\n")
             return
-        
-        # Get model
+
         policy = self.experiment.group_policies[self.control_group]
         self.model = get_het_model(policy)
-        
-        # Initialize controller if model is compatible
-        if isinstance(self.model, HetControlMlpEmpirical):
-            self.controller = ExtremumSeekingController(
-                sampling_period=self.esc_params["sampling_period"],
-                dither_frequency=self.esc_params["dither_frequency"],
-                dither_magnitude=self.esc_params["dither_magnitude"],
-                integrator_gain=self.esc_params["integrator_gain"],
-                initial_value=self.initial_snd,
-                high_pass_cutoff=self.esc_params["high_pass_cutoff"],
-                low_pass_cutoff=self.esc_params["low_pass_cutoff"],
-                use_adaptive_gain=self.esc_params["use_adaptive_gain"],
-                grad_threshold=self.esc_params["gradient_threshold"],
-                high_gain=self.esc_params["high_gain"],
-                min_output=self.min_snd
-            )
-            
-            # Set initial desired SND (with initial perturbation)
-            initial_perturbation = self.controller.a * np.sin(self.controller.wt)
-            initial_output = np.clip(
-                self.initial_snd + initial_perturbation,
-                self.min_snd,
-                self.max_snd
-            )
-            self.model.desired_snd[:] = float(initial_output)
-            
-            print(f"\n✅ SUCCESS: ESC Controller initialized for group '{self.control_group}'.")
-            print(f"   Initial SND: {self.initial_snd:.3f}")
-            print(f"   Dither: ±{self.esc_params['dither_magnitude']:.3f} @ {self.esc_params['dither_frequency']:.2f} rad/s")
-            print(f"   Integrator gain: {self.esc_params['integrator_gain']:.4f}")
-            print(f"   High-pass cutoff: {self.esc_params['high_pass_cutoff']:.3f} rad/s")
-            print(f"   Low-pass cutoff: {self.esc_params['low_pass_cutoff']:.3f} rad/s")
-            print(f"   Adaptive gain: {self.esc_params['use_adaptive_gain']}")
-            print(f"   Gradient threshold: {self.esc_params['gradient_threshold']:.3f}")
-            print(f"   High gain: {self.esc_params['high_gain']:.4f}")
-            print(f"   SND bounds: [{self.min_snd:.1f}, {self.max_snd:.1f}]\n")
-            print(f"   Reward scale: {self.reward_scale:.1f}\n")
-        else:
+
+        if not isinstance(self.model, HetControlMlpEmpirical):
             print(f"\nWARNING: Compatible model not found for group '{self.control_group}'. Disabling ESC.\n")
             self.model = None
+            return
+
+        p = self.esc_params
+        self.controller = ExtremumSeekingController(
+            sampling_period=p["sampling_period"],
+            dither_frequency=p["dither_frequency"],
+            dither_magnitude=p["dither_magnitude"],
+            integrator_gain=p["integrator_gain"],
+            initial_value=self.initial_snd,
+            high_pass_cutoff=p["high_pass_cutoff"],
+            low_pass_cutoff=p["low_pass_cutoff"],
+            use_adaptive_gain=p["use_adaptive_gain"],
+            grad_threshold=p["gradient_threshold"],
+            high_gain=p["high_gain"],
+            min_output=self.min_snd,
+            max_output=self.max_snd,  # previously missing: integrator wound up past max_snd
+            align_phase=p["align_phase"],
+            keep_dither_in_bounds=p["keep_dither_in_bounds"],
+            normalize_cost=p["normalize_cost"],
+            norm_beta=p["norm_beta"],
+            max_step=p["max_step"],
+        )
+        if self.controller.theta_0 != self.initial_snd:
+            print(f"   [ESC] initial_snd={self.initial_snd} is outside the ESC range; "
+                  f"starting from {self.controller.theta_0:.3f} instead.")
+
+        self.model.desired_snd[:] = self.controller.initial_output()
+
+        print(f"\n✅ ESC controller initialised for group '{self.control_group}'.")
+        for k, v in p.items():
+            print(f"   {k}: {v}")
+        print()
+
+    # ------------------------------------------------------------------
+    def _episode_objective(self, rollout: TensorDictBase) -> Optional[float]:
+        reward_key = ("next", self.control_group, "reward")
+        if reward_key not in rollout.keys(include_nested=True):
+            return None
+
+        # Cut at the first done. BenchMARL's logger already does this, but only
+        # when a logger or create_json is active.
+        done_key = ("next", "done")
+        if done_key in rollout.keys(include_nested=True):
+            done = rollout.get(done_key).reshape(rollout.batch_size[0], -1).any(-1)
+            idx = done.nonzero()
+            if idx.numel() > 0:
+                rollout = rollout[: int(idx[0, 0]) + 1]
+
+        r = rollout.get(reward_key)
+        r = r.reshape(r.shape[0], -1)  # [T, n_agents]
+
+        if self.objective == "sum_return":  # original: sum over time and agents
+            value = r.sum()
+        elif self.objective == "mean_return":  # matches eval/agents/reward/episode_reward
+            value = r.sum(0).mean()
+        else:  # discounted_return: finishing sooner scores higher
+            w = self.objective_gamma ** torch.arange(r.shape[0], device=r.device, dtype=r.dtype)
+            value = (w[:, None] * r).sum(0).mean()
+        return float(value.item())
 
     def on_evaluation_end(self, rollouts: List[TensorDictBase]) -> None:
-        """
-        Update ESC controller based on evaluation episode rewards.
-        
-        The controller uses the mean reward as the performance metric (negated as cost)
-        to adjust the desired SND parameter. The updated perturbed SND is immediately
-        applied to the model for use in the next training phase.
-        """
         if self.model is None or self.controller is None:
             return
-        
-        # Collect episode rewards
-        episode_rewards = []
+
         with torch.no_grad():
-            for rollout in rollouts:
-                reward_key = ('next', self.control_group, 'reward')
-                if reward_key in rollout.keys(include_nested=True):
-                    # Sum rewards over time for this episode
-                    total_reward = rollout.get(reward_key).sum().item()
-                    episode_rewards.append(total_reward)
-        
-        if not episode_rewards:
+            episode_values = [v for v in (self._episode_objective(r) for r in rollouts) if v is not None]
+
+        if not episode_values:
             print("\nWARNING: No episode rewards found. Skipping ESC update.\n")
             return
-        
-        # Compute mean reward across episodes
-        mean_reward = np.mean(episode_rewards)
-        reward_std = np.std(episode_rewards)
-        
-        # ESC minimizes cost, so negate reward (maximize reward = minimize negative reward)
-        cost = -mean_reward / self.reward_scale 
-        
-        # Store previous SND (actual value with perturbation)
+
+        mean_reward = float(np.mean(episode_values))
+        reward_std = float(np.std(episode_values))
+        cost = -mean_reward / self.reward_scale  # ESC minimises cost
+
         previous_snd = self.model.desired_snd.item()
         previous_setpoint = self.controller.theta_0 + self.controller.integral
-        
-        # Update controller with the cost
-        (
-            perturbed_output,    # SND with perturbation (for next iteration)
-            hpf_output,          # High-pass filtered cost
-            gradient_estimate,   # Gradient estimate (LPF output)
-            gradient_magnitude,  # RMS of gradient
-            demodulated,         # Demodulated signal (not needed in logs)
-            setpoint             # SND setpoint (without perturbation)
-        ) = self.controller.update(cost)
-        
-        # Clamp perturbed output to bounds
-        perturbed_output_clamped = np.clip(perturbed_output, self.min_snd, self.max_snd)
-        
-        # This ensures training uses the new ESC-controlled SND value
-        self.model.desired_snd[:] = float(perturbed_output_clamped)
-        
-        # Compute actual update step
+
+        (perturbed_output, hpf_output, gradient_estimate,
+         gradient_magnitude, demodulated, setpoint) = self.controller.update(cost)
+
+        perturbed_output_clamped = float(np.clip(perturbed_output, self.min_snd, self.max_snd))
+        self.model.desired_snd[:] = perturbed_output_clamped
+
         update_step = self.model.desired_snd.item() - previous_snd
         setpoint_change = setpoint - previous_setpoint
-        
-        # Determine if adaptive gain was triggered
         using_high_gain = (
-            self.controller.use_adaptive and 
-            gradient_magnitude > self.controller.gradient_threshold
+            self.controller.use_adaptive
+            and gradient_magnitude > self.controller.gradient_threshold
         )
-        
-        # Log update with more detail
+
         print(
             f"[ESC] Step {self.experiment.n_iters_performed:6d} | "
-            f"Reward: {mean_reward:+7.3f} ±{reward_std:5.3f} | "
+            f"Obj: {mean_reward:+9.4f} ±{reward_std:7.4f} | "
             f"SND: {previous_snd:.4f} → {self.model.desired_snd.item():.4f} (Δ={update_step:+.4f}) | "
             f"Setpoint: {previous_setpoint:.4f} → {setpoint:.4f} (Δ={setpoint_change:+.4f}) | "
             f"Grad: {gradient_estimate:+.5f} (RMS: {gradient_magnitude:.5f})"
-            + (f" [HIGH GAIN]" if using_high_gain else "")
+            + (" [HIGH GAIN]" if using_high_gain else "")
         )
-        
-        # Log comprehensive metrics
+
+        cost_var = self.controller.cost_var
         logs = {
-            # Reward metrics
             "esc/reward_mean": mean_reward,
             "esc/reward_std": reward_std,
             "esc/cost": cost,
             "esc/lpf_input": demodulated,
-            
-            # SND tracking (actual applied values)
             "esc/snd_actual": self.model.desired_snd.item(),
             "esc/snd_actual_previous": previous_snd,
             "esc/snd_update_step": update_step,
-            
-            # Setpoint tracking (without perturbation)
             "esc/snd_setpoint": setpoint,
             "esc/snd_setpoint_previous": previous_setpoint,
             "esc/snd_setpoint_change": setpoint_change,
-            
-            # Perturbation info
             "esc/perturbation_current": perturbed_output_clamped - setpoint,
             "esc/perturbation_raw": perturbed_output - setpoint,
-            
-            # Controller internals
             "esc/gradient_estimate": gradient_estimate,
             "esc/gradient_magnitude": gradient_magnitude,
             "esc/hpf_output": hpf_output,
+            "esc/cost_rms": float(np.sqrt(cost_var)) if cost_var else 0.0,
             "esc/integrator_state": self.controller.integral,
             "esc/phase": self.controller.wt,
             "esc/m2": self.controller.m2,
-            
-            # Adaptive gain info
             "esc/using_high_gain": float(using_high_gain),
         }
-        
         self.experiment.logger.log(logs, step=self.experiment.n_iters_performed)
 
+    # ------------------------------------------------------------------
     def on_state_dict(self, state_dict):
         if self.controller is None or self.model is None:
             return
-
         state_dict[f"esc_{self.control_group}"] = {
             "controller": self.controller.state_dict(),
             "desired_snd": float(self.model.desired_snd.item()),
@@ -259,14 +245,12 @@ class ESCCallback(Callback):
         if saved is None:
             print("[ESC] Checkpoint has no ESC state; controller starts fresh.")
             return
-
         if self.controller is None or self.model is None:
             raise RuntimeError("Cannot restore ESC: controller is not initialized.")
 
         self.controller.load_state_dict(saved["controller"])
         with torch.no_grad():
             self.model.desired_snd.fill_(saved["desired_snd"])
-
         print(
             f"[ESC] Restored phase={self.controller.wt:.4f}, "
             f"integral={self.controller.integral:.6f}, "

@@ -1,3 +1,6 @@
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
+
 """
 Runner script for Navigation task with ESC control.
 Fully dynamic - supports any Hydra override from command line.

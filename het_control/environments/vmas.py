@@ -1,3 +1,9 @@
+#  Copyright (c) 2024.
+#  ProrokLab (https://www.proroklab.org/)
+#  All rights reserved.
+#
+#  Modified in 2026 by Svar Rajankumar Patel for ADiCo (see NOTICE).
+
 import torch
 from tensordict import TensorDictBase, TensorDict
 from torchrl.envs import EnvBase

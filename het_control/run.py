@@ -1,3 +1,9 @@
+#  Copyright (c) 2024.
+#  ProrokLab (https://www.proroklab.org/)
+#  All rights reserved.
+#
+#  Modified in 2026 by Svar Rajankumar Patel for ADiCo (see NOTICE).
+
 """Reusable BenchMARL experiment runner with optional ESC control."""
 
 import json
@@ -90,9 +96,17 @@ def get_experiment(
                 use_adaptive_gain=esc_config.get("use_adaptive_gain", True),
                 grad_threshold=esc_config.get("gradient_threshold", 5.0),
                 high_gain=esc_config.get("high_gain", -0.015),
+                sampling_period=esc_config.get("sampling_period", 1.0),
                 min_snd=esc_config.get("min_snd", 0.0),
                 max_snd=esc_config.get("max_snd", 3.0),
                 reward_scale=esc_config.get("reward_scale", 1.0),
+                objective=esc_config.get("objective", "sum_return"),
+                objective_gamma=esc_config.get("objective_gamma", 0.99),
+                align_phase=esc_config.get("align_phase", False),
+                keep_dither_in_bounds=esc_config.get("keep_dither_in_bounds", False),
+                normalize_cost=esc_config.get("normalize_cost", False),
+                norm_beta=esc_config.get("norm_beta", 0.9),
+                max_step=esc_config.get("max_step", None),
             )
         )
 

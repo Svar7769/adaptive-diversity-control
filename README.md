@@ -1,104 +1,151 @@
-# ADiCo — Adaptive Diversity Control
+# ADiCo: Adaptive Diversity Control
 
-This repository introduces **ADiCo (Adaptive Diversity Control)**, a framework for enhancing **multi-agent reinforcement learning (MARL)** by dynamically managing behavioral diversity. It extends the work of **[DiCo: Controlling Behavioral Diversity in Multi-Agent Reinforcement Learning (Bettini et al., ICML 2024)](https://openreview.net/forum?id=qQjUgItPq4)** by introducing a novel adaptive control mechanism based on Extremum Seeking Control (ESC). This allows AD2C to intelligently balance exploration and exploitation to solve complex, heterogeneous MARL tasks like multi-agent navigation.
+Code for **"Optimizing Team Behavior via Extremum-seeking Control in Multi-agent
+Reinforcement Learning"** (Svar Rajankumar Patel, Kshitij Jerath; IEEE CDC 2026).
 
-<p align="center">
-<img src="https://github.com/Svar7769/AD2C/blob/main/src/ESC_blockDiagram%20-%20AD2C_TITLE_Simplified_v2_page-0001.jpg" alt="ES Controller FlowChart">
-</p>
+[Paper (arXiv 2610.18808)](https://arxiv.org/abs/2610.18808) ·
+[Project page](https://svar7769.github.io/adico/)
 
-## Install
+ADiCo builds on DiCo ([Bettini et al., ICML 2024](https://openreview.net/forum?id=qQjUgItPq4)),
+which holds a team at a fixed behavioral diversity (System Neural Diversity, SND).
+ADiCo uses **Extremum Seeking Control (ESC)** to tune that SND target during
+training: within each training epoch the policies train at a fixed target; after
+each evaluation, ESC estimates the gradient of team reward with respect to the
+target and moves it. No grid search over diversity levels is needed.
 
-These instructions were tested on Ubuntu with an NVIDIA GPU. You need Conda, Git, and a C++ compiler installed.
+---
 
-Create an environment:
+## Quick start (Linux + NVIDIA GPU)
 
-```bash
-conda create -n adico python=3.12 -y
-conda activate adico
-python -m pip install --upgrade pip
-```
-
-Download the project and its dependencies:
-
-```bash
-mkdir ADiCo
-cd ADiCo
-
-git clone --branch ultimate https://github.com/Svar7769/AD2C-Diversity.git adico
-git clone --branch adico https://github.com/Svar7769/BenchMARL.git BenchMARL
-git clone --branch adico-compatible https://github.com/Svar7769/torchRL.git torchRL
-git clone --branch adico-compatible https://github.com/Svar7769/tensordict.git tensordict
-git clone --branch adico https://github.com/Svar7769/VectorizedMultiAgentSimulator.git VectorizedMultiAgentSimulator
-```
-
-Install TensorDict first, then the remaining packages:
+Requirements: [Miniconda](https://docs.anaconda.com/miniconda/), `git`, `g++`
+(`sudo apt install build-essential`), and an NVIDIA driver recent enough for
+CUDA 12.8 (driver ≥ 570; check with `nvidia-smi`).
 
 ```bash
-python -m pip install \
-  --extra-index-url https://download.pytorch.org/whl/cu128 \
-  -e ./tensordict \
-  "torch==2.10.0+cu128"
-
-python -m pip install \
-  --extra-index-url https://download.pytorch.org/whl/cu128 \
-  -e ./torchRL \
-  -e ./VectorizedMultiAgentSimulator \
-  -e ./BenchMARL \
-  -e ./adico \
-  "torch==2.10.0+cu128" \
-  "torchvision==0.25.0+cu128"
-
+mkdir ADiCo && cd ADiCo
+git clone https://github.com/Svar7769/AD2C-Diversity.git adico
 cd adico
-python -m pip check
+bash scripts/setup_linux.sh          # ~10-15 min, mostly building TorchRL
+conda activate adico
+python -m het_control.run_tasks.run_esc_sweep --task navigation --smoke
 ```
 
-## Run
+`setup_linux.sh` creates the `adico` conda env (Python 3.12), installs PyTorch
+2.10 (CUDA 12.8), clones the four forks ADiCo is tested with (TensorDict,
+TorchRL, VMAS, BenchMARL) at pinned commits next to this repo, installs
+everything, and runs `scripts/check_env.py`. It is safe to re-run. Options:
 
-Run the following commands from the `adico` directory with the environment activated. They save results locally without requiring a Weights & Biases account.
+| Variable | Default | Meaning |
+|---|---|---|
+| `ENV_NAME` | `adico` | conda env name |
+| `DEPS_DIR` | parent of this repo | where the forks are cloned |
+| `TORCH_INDEX` | `https://download.pytorch.org/whl/cu128` | PyTorch wheel index (e.g. `.../cu126` for older drivers) |
 
-Balance:
+The smoke test trains for three tiny ESC updates without any logger and
+finishes in a minute or two. If it ends without an error, the install works.
+Check the environment again at any time with `python scripts/check_env.py`.
+
+> Run commands from inside `adico/`, not from the parent `ADiCo/` folder: there,
+> the `tensordict/` fork folder shadows the installed package.
+
+## Reproduce the paper (Navigation and Balance)
+
+Both runners use the ESC settings from the paper, 12M frames, and save under
+`model_checkpoint/`. Without a Weights & Biases account, add the three
+`experiment.*` overrides shown (`create_json=true` keeps evaluation, and
+therefore ESC, running when no logger is set).
 
 ```bash
-python -m het_control.run_tasks.run_balance \
-  experiment.create_json=true \
-  experiment.render=false \
-  'experiment.loggers=[]'
+# Navigation, 3 agents. Number of goals = 3 - agents_with_same_goal + 1
+python -m het_control.run_tasks.run_navigation task.agents_with_same_goal=1 seed=0 \
+  experiment.create_json=true experiment.render=false 'experiment.loggers=[]'
+
+# Balance, 3 agents, load mass 2, 3 or 4
+python -m het_control.run_tasks.run_balance task.n_agents=3 task.package_mass=4 seed=0 \
+  experiment.create_json=true experiment.render=false 'experiment.loggers=[]'
 ```
 
-Navigation:
+The paper reports five seeds (`seed=0` to `seed=4`). Other settings can be
+appended in the same `group.key=value` form, e.g. `model.desired_snd=0.5`
+(initial SND target) or `experiment.sampling_device=cuda:1`.
+
+## Run ADiCo on other VMAS tasks
+
+`run_esc_sweep` works for any VMAS task in `het_control/conf` and derives every
+ESC parameter from three choices (dither period `P`, dither amplitude `a`, SND
+range) using standard ESC design rules; the rules are documented at the top of
+`het_control/run_tasks/run_esc_sweep.py`. Three configurations are built in:
+
+| Config | P | a | Character |
+|---|---|---|---|
+| A | 6 | 0.20 | baseline |
+| B | 6 | 0.30 | faster, larger SND oscillation |
+| C | 8 | 0.25 | slower, more averaging |
 
 ```bash
-python -m het_control.run_tasks.run_navigation \
-  experiment.create_json=true \
-  experiment.render=false \
-  'experiment.loggers=[]'
+python -m het_control.run_tasks.run_esc_sweep --task dispersion --dry-run          # print derived parameters
+python -m het_control.run_tasks.run_esc_sweep --task dispersion --config all --seed 0
+python -m het_control.run_tasks.run_esc_sweep --task ball_passage --config B --seed 1 --device cuda:1
 ```
 
-Both runners use ESC by default. Keep `experiment.create_json=true` when running without loggers so evaluation and ESC updates take place.
+Tasks: `balance`, `ball_passage`, `ball_trajectory`, `buzz_wire`, `discovery`,
+`dispersion`, `football`, `navigation`, `reverse_transport`, `sampling`.
+The runner refuses configurations whose ESC cannot cross the SND range within
+the training budget, and prints why.
 
-Training settings are in `het_control/conf/`. You can also add settings to a command, such as `seed=0`, `model.desired_snd=0.5`, or `task.n_agents=3`.
+## Repository layout
 
-Checkpoints are saved under `model_checkpoint/balance_ippo/` and `model_checkpoint/navigation_ippo/`.
+```
+het_control/
+  callbacks/esc_controller.py   ESC: filters, demodulation, integrator, bounds
+  callbacks/esc_callback.py     applies ESC to the DiCo SND target after each evaluation
+  models/                       DiCo heterogeneous policy model
+  run.py                        builds and runs a BenchMARL experiment with ESC
+  run_tasks/                    run_navigation, run_balance (paper), run_esc_sweep (any task)
+  conf/                         Hydra configs (tasks, algorithms, model, experiment)
+scripts/                        setup_linux.sh, check_env.py
+experimental/                   unmaintained variants (PID, adaptive ESC), not installed
+```
 
-## 🙌 Acknowledgements
+## Citation
 
-This repository builds upon:
+```bibtex
+@misc{patel2026adico,
+  title         = {Optimizing Team Behavior via Extremum-seeking Control in Multi-agent Reinforcement Learning},
+  author        = {Patel, Svar Rajankumar and Jerath, Kshitij},
+  year          = {2026},
+  eprint        = {2610.18808},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.MA},
+  url           = {https://arxiv.org/abs/2610.18808}
+}
+```
 
-* [DiCo](https://openreview.net/forum?id=qQjUgItPq4) - Original diversity control framework
-* [BenchMARL](https://github.com/matteobettini/BenchMARL) - Multi-agent benchmarking library
-* [TorchRL](https://github.com/pytorch/rl) - Reinforcement learning framework
-* [VMAS](https://github.com/proroklab/VectorizedMultiAgentSimulator) - Vectorized multi-agent simulator
+Please also cite DiCo:
 
-Special thanks to the ProrokLab team for their foundational work on behavioral diversity in MARL.
+```bibtex
+@inproceedings{bettini2024controlling,
+  title     = {Controlling Behavioral Diversity in Multi-Agent Reinforcement Learning},
+  author    = {Bettini, Matteo and Kortvelesy, Ryan and Prorok, Amanda},
+  booktitle = {Forty-first International Conference on Machine Learning},
+  year      = {2024}
+}
+```
 
----
+## License
 
-## 📧 Contact
+ADiCo's own code is released under the [MIT License](LICENSE). Some files come
+from the DiCo codebase, which ProrokLab published without a license; those files
+keep ProrokLab's copyright notice and are **not** covered by the MIT License.
+[`NOTICE.md`](NOTICE.md) lists them, along with the licenses of the
+dependencies (BenchMARL, TorchRL and TensorDict are MIT; VMAS is GPL-3.0).
 
-For questions or issues, please open an issue on GitHub or contact the maintainers.
+## Acknowledgements
 
----
-
-## 📄 License
-
-This project is licensed under the same terms as the original DiCo repository. Please refer to the LICENSE file for details.
+ADiCo builds on [DiCo](https://github.com/proroklab/ControllingBehavioralDiversity),
+[BenchMARL](https://github.com/facebookresearch/BenchMARL),
+[TorchRL](https://github.com/pytorch/rl),
+[TensorDict](https://github.com/pytorch/tensordict) and
+[VMAS](https://github.com/proroklab/VectorizedMultiAgentSimulator).
+Thanks to ProrokLab for their foundational work on behavioral diversity in MARL.
+Work done at the EXA Lab, University of Massachusetts Lowell.

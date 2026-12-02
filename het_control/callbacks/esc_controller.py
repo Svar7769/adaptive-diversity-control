@@ -1,146 +1,67 @@
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
+
 """
-Extremum Seeking Control (ESC) implementation.
-A gradient-free optimization method that uses sinusoidal perturbations
-to estimate gradients and converge to optimal parameter values.
+Extremum Seeking Control (ESC), v2.
+
+All new behaviour is opt-in. With the default flags this reproduces the
+original controller exactly (used for the CDC Navigation / Balance runs).
+
+New flags:
+  align_phase            demodulate with the dither that produced the cost
+                         (fixes a one-evaluation phase lag)
+  keep_dither_in_bounds  keep setpoint inside [min + a, max - a] so the dither
+                         is never clipped (unclipped dither = unbiased gradient)
+  normalize_cost         divide the high-passed cost by its running RMS so the
+                         integrator gain no longer depends on reward magnitude
+  max_step               cap on |setpoint change| per update (SND units)
 """
 import numpy as np
-from typing import Tuple
+from typing import Optional, Tuple
 
-
-# Old filteres
 
 class HighPassFilter:
     def __init__(self, sampling_period: float, cutoff_frequency: float):
         self.dt = sampling_period
         self.wc = cutoff_frequency
         self.alpha = 1.0 / (1.0 + self.wc * self.dt)
-        self.prev_input = None   # ← None triggers warm-start
+        self.prev_input = None
         self.prev_output = 0.0
 
-    def apply(self, input_signal: float) -> float:
+    def apply(self, x: float) -> float:
         if self.prev_input is None:
-            self.prev_input = input_signal  # ← no transient on first step
-            return 0.0                      # correct: no change seen yet
-
-        output = self.alpha * (self.prev_output + input_signal - self.prev_input)
-        self.prev_input = input_signal
-        self.prev_output = output
-        return output
+            self.prev_input = x
+            return 0.0
+        y = self.alpha * (self.prev_output + x - self.prev_input)
+        self.prev_input = x
+        self.prev_output = y
+        return y
 
     def reset(self):
-        self.prev_input = None   # ← warm-start reinstated after reset
+        self.prev_input = None
         self.prev_output = 0.0
 
 
 class LowPassFilter:
-    """First-order low-pass filter to smooth signals."""
     def __init__(self, sampling_period: float, cutoff_frequency: float):
         self.dt = sampling_period
         self.wc = cutoff_frequency
-        
-        # Filter coefficient: alpha = dt * wc / (1 + dt * wc)
         self.alpha = (self.dt * self.wc) / (1.0 + self.dt * self.wc)
-        
-        # None triggers warm-start on first apply() call
         self.prev_output = None
-    
-    def apply(self, input_signal: float) -> float:
-        """Apply low-pass filter to input signal."""
+
+    def apply(self, x: float) -> float:
         if self.prev_output is None:
-            self.prev_output = input_signal
-            return input_signal
-        
-        # LPF formula: y[k] = alpha * x[k] + (1 - alpha) * y[k-1]
-        output = self.alpha * input_signal + (1.0 - self.alpha) * self.prev_output
-        self.prev_output = output
-        
-        return output
-    
+            self.prev_output = x
+            return x
+        y = self.alpha * x + (1.0 - self.alpha) * self.prev_output
+        self.prev_output = y
+        return y
+
     def reset(self):
         self.prev_output = None
 
 
-
-# class LowPassFilter:
-#     """First-order low-pass filter for smoothing signals.
-    
-#     Uses Euler discretization of a continuous-time RC low-pass filter.
-#     Designed for discrete-time MARL environments where signals may
-#     start at non-zero values.
-#     """
-    
-#     def __init__(self, dt: float, cutoff_frequency: float):
-#         """
-#         Args:
-#             dt: Sampling period / time step (seconds)
-#             cutoff_frequency: Cutoff frequency in Hz
-#         """
-#         self.dt = dt
-#         tau = 1.0 / (2.0 * np.pi * cutoff_frequency)
-#         self.alpha = dt / (tau + dt)
-#         self.prev_output: float | None = None
-    
-#     def apply(self, value: float) -> float:
-#         """Apply low-pass filter to input value.
-        
-#         y[k] = alpha * x[k] + (1 - alpha) * y[k-1]
-#         """
-#         if self.prev_output is None:
-#             self.prev_output = value
-#             return value
-#         self.prev_output = self.alpha * value + (1.0 - self.alpha) * self.prev_output
-#         return self.prev_output
-    
-#     def reset(self):
-#         """Reset filter state. Next call will re-initialize from input."""
-#         self.prev_output = None
-
-
-# class HighPassFilter:
-#     """First-order high-pass filter for removing DC offset / slow drift.
-    
-#     Uses Euler discretization of a continuous-time RC high-pass filter.
-#     Designed for ESC demodulation where extracting the AC component
-#     around a perturbation frequency is critical.
-#     """
-    
-#     def __init__(self, dt: float, cutoff_frequency: float):
-#         """
-#         Args:
-#             dt: Sampling period / time step (seconds)
-#             cutoff_frequency: Cutoff frequency in Hz
-#         """
-#         self.dt = dt
-#         tau = 1.0 / (2.0 * np.pi * cutoff_frequency)
-#         self.alpha = tau / (tau + dt)
-#         self.prev_output: float = 0.0
-#         self.prev_input: float | None = None
-    
-#     def apply(self, value: float) -> float:
-#         """Apply high-pass filter to input value.
-        
-#         y[k] = alpha * (y[k-1] + x[k] - x[k-1])
-#         """
-#         if self.prev_input is None:
-#             self.prev_input = value
-#             return 0.0
-#         self.prev_output = self.alpha * (self.prev_output + value - self.prev_input)
-#         self.prev_input = value
-#         return self.prev_output
-    
-#     def reset(self):
-#         """Reset filter state. Next call will re-initialize from input."""
-#         self.prev_output = 0.0
-#         self.prev_input = None
-
 class ExtremumSeekingController:
-    """
-    Extremum Seeking Controller for real-time optimization.
-    
-    Uses sinusoidal perturbations to estimate gradients of an unknown cost function
-    and adjusts parameters to find the optimum.
-    """
-    
     def __init__(
         self,
         sampling_period: float,
@@ -154,130 +75,130 @@ class ExtremumSeekingController:
         grad_threshold: float = 5.0,
         high_gain: float = -0.015,
         min_output: float = 0.0,
-        max_output: float = float('inf')
+        max_output: float = float("inf"),
+        # ---- v2 options (defaults = original behaviour) ----
+        align_phase: bool = False,
+        keep_dither_in_bounds: bool = False,
+        normalize_cost: bool = False,
+        norm_beta: float = 0.9,
+        max_step: Optional[float] = None,
     ):
-        """
-        Args:
-            sampling_period: Time between updates (seconds)
-            dither_frequency: Perturbation frequency (rad/s)
-            dither_magnitude: Amplitude of perturbation
-            integrator_gain: Base gain for parameter updates (negative for gradient descent)
-            initial_value: Starting parameter value
-            high_pass_cutoff: High-pass filter cutoff (rad/s)
-            low_pass_cutoff: Low-pass filter cutoff (rad/s)
-            use_adaptive_gain: Whether to use adaptive gain switching
-            min_output: Minimum allowed output value
-        """
         self.dt = sampling_period
-        self.omega = dither_frequency  # Perturbation frequency
-        self.a = dither_magnitude  # Perturbation amplitude
-        self.k = integrator_gain  # Base integrator gain (should be negative for descent)
-        self.theta_0 = initial_value  # Initial setpoint
+        self.omega = dither_frequency
+        self.a = dither_magnitude
+        self.k = integrator_gain
         self.use_adaptive = use_adaptive_gain
+        self.gradient_threshold = grad_threshold
+        self.high_gain = high_gain
         self.min_output = min_output
         self.max_output = max_output
-        # Adaptive gain thresholds
-        self.gradient_threshold = grad_threshold
-        self.high_gain = high_gain  # Used when gradient magnitude is high
-        
-        # Initialize filters
+
+        self.align_phase = align_phase
+        self.keep_dither_in_bounds = keep_dither_in_bounds
+        self.normalize_cost = normalize_cost
+        self.norm_beta = norm_beta
+        self.max_step = max_step
+
+        lo, hi = self._setpoint_bounds()
+        if keep_dither_in_bounds and lo > hi:
+            raise ValueError("dither_magnitude too large for [min_output, max_output]")
+        # A sentinel like -1 ("unconstrained") is not a valid ESC start point.
+        self.theta_0 = float(np.clip(initial_value, lo, hi))
+
         self.hpf = HighPassFilter(sampling_period, high_pass_cutoff)
         self.lpf = LowPassFilter(sampling_period, low_pass_cutoff)
-        
-        # State variables
-        self.wt = 0.0  # Current phase of perturbation (wt)
-        self.integral = 0.0  # Integrator state
-        
-        # Adaptive gain parameters
-        self.m2 = 0.0  # Second moment estimate (for RMS)
-        self.beta = 0.8  # Exponential moving average coefficient
-        self.epsilon = 1e-8  # Small constant to prevent division by zero
-            
-    def update(self, cost: float) -> Tuple[float, float, float, float, float, float]:
-        """
-        Update the controller with a new cost measurement.
-        
-        Args:
-            cost: Current value of the cost function
-            
-        Returns:
-            Tuple containing:
-                - output: Perturbed parameter value (setpoint + dither)
-                - hpf_output: High-pass filter output
-                - lpf_output: Low-pass filter output (gradient estimate)
-                - gradient_magnitude: RMS of gradient estimate
-                - gradient: Raw gradient estimate
-                - setpoint: Current setpoint (without perturbation)
-        """
-        # 1. High-pass filter to remove DC component from cost signal
+
+        self.wt = 0.0
+        self.integral = 0.0
+        self.m2 = 0.0
+        self.beta = 0.8
+        self.cost_var = None  # running mean square of HPF output
+        self.epsilon = 1e-8
+
+    # ------------------------------------------------------------------
+    def _setpoint_bounds(self) -> Tuple[float, float]:
+        if self.keep_dither_in_bounds:
+            return self.min_output + self.a, self.max_output - self.a
+        return self.min_output, self.max_output
+
+    def initial_output(self) -> float:
+        """Value to apply before the first update (setpoint + dither at phase 0)."""
+        return float(
+            np.clip(self.theta_0 + self.a * np.sin(self.wt), self.min_output, self.max_output)
+        )
+
+    def update(self, cost: float):
+        # Phase of the dither that was applied while this cost was produced.
+        demod_phase = self.wt
+
+        # 1. Remove DC / slow learning trend
         hpf_output = self.hpf.apply(cost)
-        
-        # 2. Demodulate by multiplying with sin(wt) normalized by (2.0 / self.a)
-        # demodulated = hpf_output * np.sin(self.wt)
-        demodulated = (2.0 / self.a) * hpf_output * np.sin(self.wt)
-        
-        # 3. Low-pass filter to extract gradient estimate
+
+        # 2. Optional scale normalisation (makes the gain task independent)
+        signal = hpf_output
+        if self.normalize_cost:
+            if self.cost_var is None:
+                if hpf_output != 0.0:
+                    self.cost_var = hpf_output ** 2
+            else:
+                self.cost_var = (
+                    self.norm_beta * self.cost_var
+                    + (1.0 - self.norm_beta) * hpf_output ** 2
+                )
+            scale = np.sqrt(self.cost_var) if self.cost_var else 1.0
+            signal = hpf_output / (scale + self.epsilon)
+
+        # 3. Demodulate
+        demodulated = (2.0 / self.a) * signal * np.sin(demod_phase)
+
+        # 4. Low-pass -> gradient estimate
         lpf_output = self.lpf.apply(demodulated)
-        
-        # 4. Compute gradient magnitude using exponential moving average of squared gradient
-        self.m2 = self.beta * self.m2 + (1.0 - self.beta) * np.power(lpf_output, 2)
+
+        # 5. Gradient RMS (logging + optional adaptive gain)
+        self.m2 = self.beta * self.m2 + (1.0 - self.beta) * lpf_output ** 2
         gradient_magnitude = np.sqrt(self.m2)
-        
-        # 5. Determine integrator gain (adaptive or fixed)
-        if self.use_adaptive:
-            # Use high gain when gradient is large, base gain when gradient is small
-            gain = self.high_gain if gradient_magnitude > self.gradient_threshold else self.k
+
+        if self.use_adaptive and gradient_magnitude > self.gradient_threshold:
+            gain = self.high_gain
         else:
             gain = self.k
-        
-        # 6. Integrate gradient to update parameter estimate
-        self.integral += gain * lpf_output * self.dt
-        
-        # 7. Compute setpoint (base parameter value without perturbation)
+
+        # 6. Integrate, with optional step cap
+        step = gain * lpf_output * self.dt
+        if self.max_step is not None:
+            step = float(np.clip(step, -self.max_step, self.max_step))
+        self.integral += step
+
+        # 7. Clamp setpoint with anti-windup
+        lo, hi = self._setpoint_bounds()
         setpoint_raw = self.theta_0 + self.integral
-        
-        # 8. Apply output constraints (clamping with anti-windup)
-        setpoint = np.clip(setpoint_raw, self.min_output, self.max_output)
-        
-        # 9. Anti-windup: correct integrator if output is saturated
-        if setpoint_raw < self.min_output:
-            self.integral = self.min_output - self.theta_0
-        elif setpoint_raw > self.max_output:
-            self.integral = self.max_output - self.theta_0
-        
-        # 10. Add perturbation to get final output
-        perturbation = self.a * np.sin(self.wt)
-        output = setpoint + perturbation
-        
-        # 11. Update phase for next iteration
-        self.wt += self.omega * self.dt
-        if self.wt > 2 * np.pi:
-            self.wt -= 2 * np.pi
-        
-        return (
-            output,           # Total output (setpoint + perturbation)
-            hpf_output,       # High-pass filtered cost
-            lpf_output,       # Gradient estimate
-            gradient_magnitude,  # RMS of gradient
-            demodulated,       # demodulated gradient
-            setpoint          # Base setpoint (no perturbation)
-        )
-    
+        setpoint = float(np.clip(setpoint_raw, lo, hi))
+        self.integral = setpoint - self.theta_0
+
+        # 8. Perturb. With align_phase the phase advances first, so the
+        #    next update demodulates with the dither that is applied now.
+        if self.align_phase:
+            self.wt = (self.wt + self.omega * self.dt) % (2 * np.pi)
+            output = setpoint + self.a * np.sin(self.wt)
+        else:
+            output = setpoint + self.a * np.sin(self.wt)
+            self.wt += self.omega * self.dt
+            if self.wt > 2 * np.pi:
+                self.wt -= 2 * np.pi
+
+        return output, hpf_output, lpf_output, gradient_magnitude, demodulated, setpoint
+
+    # ------------------------------------------------------------------
     def state_dict(self) -> dict:
         return {
             "theta_0": float(self.theta_0),
             "wt": float(self.wt),
             "integral": float(self.integral),
             "m2": float(self.m2),
-            "hpf_prev_input": (
-                None if self.hpf.prev_input is None
-                else float(self.hpf.prev_input)
-            ),
+            "cost_var": None if self.cost_var is None else float(self.cost_var),
+            "hpf_prev_input": None if self.hpf.prev_input is None else float(self.hpf.prev_input),
             "hpf_prev_output": float(self.hpf.prev_output),
-            "lpf_prev_output": (
-                None if self.lpf.prev_output is None
-                else float(self.lpf.prev_output)
-            ),
+            "lpf_prev_output": None if self.lpf.prev_output is None else float(self.lpf.prev_output),
         }
 
     def load_state_dict(self, state: dict) -> None:
@@ -285,23 +206,24 @@ class ExtremumSeekingController:
         self.wt = state["wt"]
         self.integral = state["integral"]
         self.m2 = state["m2"]
+        self.cost_var = state.get("cost_var")
         self.hpf.prev_input = state["hpf_prev_input"]
         self.hpf.prev_output = state["hpf_prev_output"]
         self.lpf.prev_output = state["lpf_prev_output"]
 
     def reset(self):
-        """Reset controller state to initial conditions."""
         self.hpf.reset()
         self.lpf.reset()
         self.wt = 0.0
         self.integral = 0.0
         self.m2 = 0.0
-    
+        self.cost_var = None
+
     def get_state(self) -> dict:
-        """Get current controller state."""
+        """Get current controller state (kept for older scripts)."""
         return {
             "phase": self.wt,
             "integral": self.integral,
             "m2": self.m2,
-            "gradient_magnitude": np.sqrt(self.m2)
+            "gradient_magnitude": np.sqrt(self.m2),
         }

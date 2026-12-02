@@ -1,43 +1,48 @@
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
+
 """
-Runner script for Ball Trajectory task with ESC control.
-Updated for the new system path.
+Runner script for Discovery task with ESC control.
+Updated for the new system path: /home/svarp/Desktop/Projects/ad2c - testEnv/
 """
 from het_control.run import run_experiment
 import yaml
 import os
 
 # =============================================================================
-# CONFIGURATION - Updated Paths for New System
+# CONFIGURATION - Update Paths for New System
 # =============================================================================
-
-# Base project directory
-BASE_DIR = "/home/svarp/Desktop/Projects/ad2c - testEnv/AD2C-Diversity-Testing"
+# Base directory for the project
+BASE_DIR = "/home/spatel/Desktop/ad2c/AD2C-Diversity-Testing"
 
 # Paths
 ABS_CONFIG_PATH = f"{BASE_DIR}/het_control/conf"
-CONFIG_NAME = "ball_trajectory_ippo_config"
-SAVE_PATH = "/home/svarp/Desktop/Projects/ad2c - testEnv/model_checkpoint/ball_trajectory_ippo/"
+CONFIG_NAME = "discovery_ippo_config"
+SAVE_PATH = "/home/spatel/Desktop/ad2c/model_checkpoint/discovery_ippo/"
 
 # Training parameters
-MAX_FRAMES = 1_200_000
-CHECKPOINT_INTERVAL = 1_200_000
+MAX_FRAMES = 6_000_000
+CHECKPOINT_INTERVAL = 6_000_000
 
-# Initial SND (matching your reference value)
+# Initial SND (matching your reference -1.0 value)
 DESIRED_SND = -1.0
 
 # Task-specific overrides
 TASK_OVERRIDES = {
-    # Add any specific parameters for ball_trajectory here if needed
+    # Add any specific discovery parameters here if needed
+    "n_agents": 3,
+    "n_targets": 5,
 }
 
 # ESC Controller Configuration
-USE_ESC = True  
+USE_ESC = False  
 ESC_CONFIG_FILE = f"{BASE_DIR}/het_control/conf/callback/escontroller.yaml"
 
 # Specific overrides for this task
 ESC_OVERRIDES = {
     "control_group": "agents",
     "initial_snd": DESIRED_SND,
+    "integrator_gain": -1.0,
 }
 
 # =============================================================================
@@ -52,17 +57,16 @@ if __name__ == "__main__":
             with open(ESC_CONFIG_FILE, 'r') as f:
                 esc_config = yaml.safe_load(f)
             
-            # Ensure the structure matches your escontroller.yaml
+            # Apply overrides to the 'esc_controller' block in the YAML
             if 'esc_controller' not in esc_config:
                 esc_config['esc_controller'] = {}
                 
-            # Apply task-specific overrides
             for key, value in ESC_OVERRIDES.items():
                 esc_config['esc_controller'][key] = value
                 print(f"🔧 Overriding ESC parameter: {key} = {value}")
             
-            # Save to a temporary file for this specific run
-            temp_esc_config = "/tmp/escontroller_ball_trajectory.yaml"
+            # Save to a task-specific temporary file
+            temp_esc_config = "/tmp/escontroller_discovery.yaml"
             with open(temp_esc_config, 'w') as f:
                 yaml.dump(esc_config, f)
             
@@ -74,10 +78,10 @@ if __name__ == "__main__":
         esc_config_to_use = ESC_CONFIG_FILE
     
     print(f"{'='*80}")
-    print(f"🎯 Running Ball Trajectory Task")
+    print(f"🎯 Running Discovery Task")
     print(f"{'='*80}\n")
     
-    # Call the reusable runner from run.py
+    # Execute via the reusable run_experiment function from run.py
     run_experiment(
         config_path=ABS_CONFIG_PATH,
         config_name=CONFIG_NAME,

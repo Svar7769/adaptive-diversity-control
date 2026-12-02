@@ -1,5 +1,8 @@
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
+
 """
-Runner script for Football task with ESC control.
+Runner script for Reverse Transport task with ESC control.
 Updated for the new system path: /home/svarp/Desktop/Projects/ad2c - testEnv/
 """
 from het_control.run import run_experiment
@@ -15,19 +18,19 @@ BASE_DIR = "/home/svarp/Desktop/Projects/ad2c - testEnv/AD2C-Diversity-Testing"
 
 # Paths
 ABS_CONFIG_PATH = f"{BASE_DIR}/het_control/conf"
-CONFIG_NAME = "football_ippo_config"
-SAVE_PATH = "/home/svarp/Desktop/Projects/ad2c - testEnv/model_checkpoint/football_ippo/"
+CONFIG_NAME = "reverse_transport_ippo_config"
+SAVE_PATH = "/home/svarp/Desktop/Projects/ad2c - testEnv/model_checkpoint/reverse_transport_ippo/"
 
 # Training parameters
 MAX_FRAMES = 1_200_000
 CHECKPOINT_INTERVAL = 1_200_000
 
-# Initial SND
+# Initial SND (matching your reference -1.0 value)
 DESIRED_SND = -1.0
 
 # Task-specific overrides
 TASK_OVERRIDES = {
-    # Add any specific football parameters here (e.g., "n_agents": 4)
+    # Add any specific reverse_transport parameters here if needed
 }
 
 # ESC Controller Configuration
@@ -52,6 +55,7 @@ if __name__ == "__main__":
             with open(ESC_CONFIG_FILE, 'r') as f:
                 esc_config = yaml.safe_load(f)
             
+            # Apply overrides to the 'esc_controller' block in the YAML
             if 'esc_controller' not in esc_config:
                 esc_config['esc_controller'] = {}
                 
@@ -60,7 +64,7 @@ if __name__ == "__main__":
                 print(f"🔧 Overriding ESC parameter: {key} = {value}")
             
             # Save to a task-specific temporary file
-            temp_esc_config = "/tmp/escontroller_football.yaml"
+            temp_esc_config = "/tmp/escontroller_reverse_transport.yaml"
             with open(temp_esc_config, 'w') as f:
                 yaml.dump(esc_config, f)
             
@@ -72,10 +76,10 @@ if __name__ == "__main__":
         esc_config_to_use = ESC_CONFIG_FILE
     
     print(f"{'='*80}")
-    print(f"🎯 Running Football Task")
+    print(f"🎯 Running Reverse Transport Task")
     print(f"{'='*80}\n")
     
-    # Execute via the reusable run_experiment function
+    # Execute via the reusable run_experiment function from run.py
     run_experiment(
         config_path=ABS_CONFIG_PATH,
         config_name=CONFIG_NAME,

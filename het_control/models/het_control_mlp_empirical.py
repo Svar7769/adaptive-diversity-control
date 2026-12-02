@@ -1,6 +1,8 @@
 #  Copyright (c) 2024.
 #  ProrokLab (https://www.proroklab.org/)
 #  All rights reserved.
+#
+#  Modified in 2026 by Svar Rajankumar Patel for ADiCo (see NOTICE).
 
 from __future__ import annotations
 
@@ -240,7 +242,7 @@ class HetControlMlpEmpirical(Model):
 
     # @torch.no_grad()
     def estimate_snd(self, obs: torch.Tensor):
-        """
+        r"""
         Update \widehat{SND}
         """
         agent_actions = []

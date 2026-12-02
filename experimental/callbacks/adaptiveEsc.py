@@ -1,3 +1,6 @@
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
+
 """
 Improved Adaptive Extremum Seeking Control (ESC) implementation.
 A gradient-free optimization method that uses sinusoidal perturbations

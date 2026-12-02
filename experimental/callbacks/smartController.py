@@ -1,3 +1,6 @@
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
+
 """
 Smart Adaptive Extremum Seeking Control (ESC) implementation.
 Automatically adapts perturbation magnitude and integrator gain based on convergence state.

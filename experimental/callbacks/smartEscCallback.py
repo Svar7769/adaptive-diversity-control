@@ -1,3 +1,6 @@
+#  Copyright (c) 2026 Svar Rajankumar Patel
+#  SPDX-License-Identifier: MIT
+
 """
 Callback for integrating Smart Adaptive ESC with BenchMARL experiments.
 """
@@ -8,7 +11,7 @@ from tensordict import TensorDictBase
 from benchmarl.experiment.callback import Callback
 from het_control.models.het_control_mlp_empirical import HetControlMlpEmpirical
 from het_control.callbacks.callback import get_het_model
-from het_control.callbacks.smartController import SmartAdaptiveESC
+from experimental.callbacks.smartController import SmartAdaptiveESC
 
 
 class SmartESCCallback(Callback):
