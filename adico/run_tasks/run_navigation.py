@@ -4,10 +4,9 @@
 """
 Runner script for Navigation task with ESC control.
 Fully dynamic - supports any Hydra override from command line.
-Path: /home/spatel/Desktop/ad2c/AD2C-Diversity-Testing/
 """
 import sys
-from het_control.run import run_experiment
+from adico.run import run_experiment
 import yaml
 from pathlib import Path
 
@@ -18,7 +17,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parents[2]
 
 # Paths
-ABS_CONFIG_PATH = f"{BASE_DIR}/het_control/conf"
+ABS_CONFIG_PATH = f"{BASE_DIR}/adico/conf"
 CONFIG_NAME = "navigation_ippo"
 SAVE_PATH = f"{BASE_DIR}/model_checkpoint/navigation_ippo/"
 
@@ -28,7 +27,7 @@ DEFAULT_CHECKPOINT_INTERVAL = 12_000_000
 
 # ESC Controller Configuration
 USE_ESC = True  # Set to False to disable ESC
-ESC_CONFIG_FILE = f"{BASE_DIR}/het_control/conf/callback/escontroller.yaml"
+ESC_CONFIG_FILE = f"{BASE_DIR}/adico/conf/callback/escontroller.yaml"
 
 # Default ESC overrides (can be overridden from command line)
 DEFAULT_ESC_OVERRIDES = {

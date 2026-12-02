@@ -13,7 +13,7 @@ for snd in "${snd_values[@]}"; do
             echo "=================================================="
             echo "Running with SND: $snd, package_mass: $goals, seed: $seed"
             echo "=================================================="
-            python ./AD2C-Diversity-Testing/het_control/run_tasks/run_balance.py \
+            python -m adico.run_tasks.run_balance \
                 model.desired_snd=$snd \
                 task.package_mass=$goals \
                 task.n_agents=3 \

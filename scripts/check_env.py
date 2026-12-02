@@ -51,9 +51,9 @@ def vmas_steps():
     return "navigation, 4 envs, 3 steps"
 
 
-def het_control_imports():
-    from het_control.callbacks.esc_controller import ExtremumSeekingController
-    import het_control.run  # noqa: F401  (pulls in BenchMARL, Hydra, the model)
+def adico_imports():
+    from adico.callbacks.esc_controller import ExtremumSeekingController
+    import adico.run  # noqa: F401  (pulls in BenchMARL, Hydra, the model)
     c = ExtremumSeekingController(1.0, 1.0, 0.2, -0.01, 1.5, 0.3, 0.3, min_output=0.0, max_output=3.0,
                                   keep_dither_in_bounds=True, normalize_cost=True, align_phase=True)
     c.update(0.0)
@@ -65,7 +65,7 @@ for name in ("torch", "tensordict", "torchrl", "vmas", "benchmarl", "hydra"):
     check(name, pkg(name))
 check("GPU", cuda)
 check("VMAS", vmas_steps)
-check("het_control", het_control_imports)
+check("adico", adico_imports)
 
 print("\nAll checks passed." if ok else "\nSome checks failed; see above.")
 sys.exit(0 if ok else 1)

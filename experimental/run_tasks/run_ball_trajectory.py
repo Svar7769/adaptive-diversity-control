@@ -5,21 +5,22 @@
 Runner script for Ball Trajectory task with ESC control.
 Updated for the new system path.
 """
-from het_control.run import run_experiment
+from adico.run import run_experiment
+from pathlib import Path
 import yaml
 import os
 
 # =============================================================================
-# CONFIGURATION - Updated Paths for New System
+# CONFIGURATION
 # =============================================================================
 
 # Base project directory
-BASE_DIR = "/home/svarp/Desktop/Projects/ad2c - testEnv/AD2C-Diversity-Testing"
+BASE_DIR = str(Path(__file__).resolve().parents[2])
 
 # Paths
-ABS_CONFIG_PATH = f"{BASE_DIR}/het_control/conf"
+ABS_CONFIG_PATH = f"{BASE_DIR}/adico/conf"
 CONFIG_NAME = "ball_trajectory_ippo_config"
-SAVE_PATH = "/home/svarp/Desktop/Projects/ad2c - testEnv/model_checkpoint/ball_trajectory_ippo/"
+SAVE_PATH = f"{BASE_DIR}/model_checkpoint/ball_trajectory_ippo/"
 
 # Training parameters
 MAX_FRAMES = 1_200_000
@@ -35,7 +36,7 @@ TASK_OVERRIDES = {
 
 # ESC Controller Configuration
 USE_ESC = True  
-ESC_CONFIG_FILE = f"{BASE_DIR}/het_control/conf/callback/escontroller.yaml"
+ESC_CONFIG_FILE = f"{BASE_DIR}/adico/conf/callback/escontroller.yaml"
 
 # Specific overrides for this task
 ESC_OVERRIDES = {

@@ -11,7 +11,7 @@ for snd in "${snd_values[@]}"; do
         echo "=================================================="
         echo "Running with SND: $snd, n_food: $goals"
         echo "=================================================="
-        python ./AD2C-Diversity-Testing/het_control/run_tasks/run_dispersion.py \
+        python -m experimental.run_tasks.run_dispersion \
             model.desired_snd=$snd \
             task.n_food=$goals \
             task.n_agents=3 \

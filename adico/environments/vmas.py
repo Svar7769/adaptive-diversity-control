@@ -8,8 +8,8 @@ import torch
 from tensordict import TensorDictBase, TensorDict
 from torchrl.envs import EnvBase
 
-from het_control.callbacks.callback import get_het_model
-from het_control.callbacks.snd import compute_behavioral_distance
+from adico.callbacks.callback import get_het_model
+from adico.callbacks.snd import compute_behavioral_distance
 
 
 def render_callback(experiment, env: EnvBase, data: TensorDictBase):

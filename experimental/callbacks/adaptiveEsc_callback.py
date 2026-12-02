@@ -12,9 +12,9 @@ import torch
 import numpy as np
 from tensordict import TensorDictBase
 from benchmarl.experiment.callback import Callback
-from het_control.models.het_control_mlp_empirical import HetControlMlpEmpirical
-from het_control.callbacks.callback import get_het_model
-from het_control.callbacks.esc_controller import ExtremumSeekingController
+from adico.models.het_control_mlp_empirical import HetControlMlpEmpirical
+from adico.callbacks.callback import get_het_model
+from adico.callbacks.esc_controller import ExtremumSeekingController
 
 
 class ESCState(Enum):

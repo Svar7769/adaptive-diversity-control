@@ -28,15 +28,15 @@ from benchmarl.hydra_config import (
     load_task_config_from_hydra,
 )
 
-from het_control.callbacks.callback import (
+from adico.callbacks.callback import (
     ActionSpaceLoss,
     NormLoggerCallback,
     SndCallback,
     TagCurriculum,
 )
-from het_control.callbacks.esc_callback import ESCCallback
-from het_control.environments.vmas import render_callback
-from het_control.models.het_control_mlp_empirical import HetControlMlpEmpiricalConfig
+from adico.callbacks.esc_callback import ESCCallback
+from adico.environments.vmas import render_callback
+from adico.models.het_control_mlp_empirical import HetControlMlpEmpiricalConfig
 
 
 def setup(task_name: str) -> None:
@@ -120,7 +120,7 @@ def get_experiment(
     )
 
     if visualize_snd:
-        from het_control.callbacks.sndVisualCallback import SNDVisualizerCallback
+        from adico.callbacks.sndVisualCallback import SNDVisualizerCallback
 
         callbacks.append(SNDVisualizerCallback())
 

@@ -1,7 +1,7 @@
 # Experimental (unmaintained)
 
 Code kept for reference that is **not used by the ADiCo paper results** and is
-not part of the installed `het_control` package. It may not run as-is.
+not part of the installed `adico` package. It may not run as-is.
 
 | Path | What it was |
 |---|---|
@@ -15,7 +15,7 @@ not part of the installed `het_control` package. It may not run as-is.
 For new experiments on any VMAS task use the maintained runner instead:
 
 ```bash
-python -m het_control.run_tasks.run_esc_sweep --task <task> --config A --seed 0
+python -m adico.run_tasks.run_esc_sweep --task <task> --config A --seed 0
 ```
 
 Run anything here from the repository root (`python -m experimental.run_tasks.run_tag ...`)

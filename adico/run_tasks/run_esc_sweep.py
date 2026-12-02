@@ -27,11 +27,11 @@ Design rules
  10. objective    discounted, gamma = 1 - 1/max_steps (horizon = episode length)
 
 Usage (from the repo root):
-  python -m het_control.run_tasks.run_esc_sweep --task navigation --smoke      # 1-2 min install check
-  python -m het_control.run_tasks.run_esc_sweep --task dispersion --config all --seed 0
-  python -m het_control.run_tasks.run_esc_sweep --task ball_passage --config B --seed 0 \\
+  python -m adico.run_tasks.run_esc_sweep --task navigation --smoke      # 1-2 min install check
+  python -m adico.run_tasks.run_esc_sweep --task dispersion --config all --seed 0
+  python -m adico.run_tasks.run_esc_sweep --task ball_passage --config B --seed 0 \\
       experiment.loggers=[] experiment.create_json=true experiment.render=false
-  python -m het_control.run_tasks.run_esc_sweep --task dispersion --dry-run
+  python -m adico.run_tasks.run_esc_sweep --task dispersion --dry-run
 
 Extra key=value arguments starting with model., task. or experiment. are passed
 to Hydra unchanged.
@@ -46,7 +46,7 @@ from pathlib import Path
 import yaml
 
 BASE_DIR = Path(__file__).resolve().parents[2]
-CONFIG_DIR = BASE_DIR / "het_control" / "conf"
+CONFIG_DIR = BASE_DIR / "adico" / "conf"
 
 # Hydra config used for each task (all IPPO)
 TASK_CONFIGS = {
@@ -224,7 +224,7 @@ def main():
         return
 
     import inspect
-    from het_control.run import run_experiment  # heavy import only when training
+    from adico.run import run_experiment  # heavy import only when training
 
     sig = inspect.signature(run_experiment)
     accepts = set(sig.parameters)

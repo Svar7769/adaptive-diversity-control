@@ -16,8 +16,8 @@ from torch import nn
 from torchrl.modules import MultiAgentMLP
 
 from benchmarl.models.common import Model, ModelConfig
-from het_control.callbacks.snd import compute_behavioral_distance
-from het_control.callbacks.utils import overflowing_logits_norm
+from adico.callbacks.snd import compute_behavioral_distance
+from adico.callbacks.utils import overflowing_logits_norm
 from .utils import squash
 
 

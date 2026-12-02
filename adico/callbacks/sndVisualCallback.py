@@ -8,8 +8,8 @@ import wandb
 import torch
 import networkx as nx
 
-from het_control.callbacks.callback import get_het_model
-from het_control.callbacks.snd import compute_behavioral_distance
+from adico.callbacks.callback import get_het_model
+from adico.callbacks.snd import compute_behavioral_distance
 from benchmarl.experiment.callback import Callback
 from tensordict import TensorDictBase
 

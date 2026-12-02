@@ -115,5 +115,5 @@ cat <<EOF
 Done. Next:
   conda activate $ENV_NAME
   cd $REPO_DIR
-  python -m het_control.run_tasks.run_esc_sweep --task navigation --smoke
+  python -m adico.run_tasks.run_esc_sweep --task navigation --smoke
 EOF

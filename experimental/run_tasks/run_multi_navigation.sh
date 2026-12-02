@@ -15,7 +15,7 @@ for snd in "${snd_values[@]}"; do
             echo "Running with SND: $snd, agents_with_same_goal: $goals, seed: $seed"
             echo "=================================================="
             
-            python ./run_navigation.py \
+            python -m adico.run_tasks.run_navigation \
                 model.desired_snd=$snd \
                 task.agents_with_same_goal=$goals \
                 seed=$seed \

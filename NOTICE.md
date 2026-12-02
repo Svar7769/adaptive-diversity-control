@@ -15,35 +15,37 @@ ADiCo builds on the code released with:
 > Multi-Agent Reinforcement Learning.* ICML 2024.
 > https://github.com/proroklab/ControllingBehavioralDiversity
 
-The upstream DiCo repository does not include a license file, and its source
+ADiCo's Python package `adico` was called `het_control` in DiCo; the
+"upstream" paths below use DiCo's layout. The upstream DiCo repository does not
+include a license file, and its source
 files carry the notice `Copyright (c) 2024. ProrokLab. All rights reserved.`
 The files below keep that notice. **They are not covered by the MIT License in
 this repository**; all rights in them remain with ProrokLab.
 
 Unchanged from DiCo:
 
-- `het_control/__init__.py`
-- `het_control/callbacks/snd.py` (upstream `het_control/snd.py`)
-- `het_control/callbacks/utils.py` (upstream `het_control/utils.py`)
-- `het_control/environments/__init__.py`
-- `het_control/models/__init__.py`
+- `adico/__init__.py`
+- `adico/callbacks/snd.py` (upstream `het_control/snd.py`)
+- `adico/callbacks/utils.py` (upstream `het_control/utils.py`)
+- `adico/environments/__init__.py`
+- `adico/models/__init__.py`
 
 Modified from DiCo (each file says so in its header):
 
-- `het_control/callbacks/callback.py` (upstream `het_control/callback.py`)
-- `het_control/environments/vmas.py`
-- `het_control/models/het_control_mlp_empirical.py`
-- `het_control/models/utils.py`
-- `het_control/run.py` (`setup` and `get_experiment` follow upstream; `run_experiment` and ESC wiring are new)
+- `adico/callbacks/callback.py` (upstream `het_control/callback.py`)
+- `adico/environments/vmas.py`
+- `adico/models/het_control_mlp_empirical.py`
+- `adico/models/utils.py`
+- `adico/run.py` (`setup` and `get_experiment` follow upstream; `run_experiment` and ESC wiring are new)
 
 Configuration files that originate from DiCo, unchanged or lightly edited:
 
-- `het_control/conf/config.yaml`
-- `het_control/conf/algorithm/{iddpg,ippo,maddpg,mappo}.yaml`
-- `het_control/conf/experiment/het_control_experiment.yaml`
-- `het_control/conf/model/hetcontrolmlpempirical.yaml`
-- `het_control/conf/task/vmas/{dispersion,navigation,reverse_transport,sampling,simple_tag}.yaml`
-- `het_control/conf/{dispersion_maddpg,navigation_ippo,navigation_same_goal_ippo,reverse_transport_iddpg,sampling_iddpg,tag_ippo}_config.yaml`
+- `adico/conf/config.yaml`
+- `adico/conf/algorithm/{iddpg,ippo,maddpg,mappo}.yaml`
+- `adico/conf/experiment/het_control_experiment.yaml`
+- `adico/conf/model/hetcontrolmlpempirical.yaml`
+- `adico/conf/task/vmas/{dispersion,navigation,reverse_transport,sampling,simple_tag}.yaml`
+- `adico/conf/{dispersion_maddpg,navigation_ippo,navigation_same_goal_ippo,reverse_transport_iddpg,sampling_iddpg,tag_ippo}_config.yaml`
 
 ## Dependencies (installed separately, not redistributed here)
 

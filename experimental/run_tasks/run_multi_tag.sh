@@ -13,7 +13,7 @@ for snd in "${snd_values[@]}"; do
             echo "=================================================="
             echo "Running with SND: $snd, num_good_agents: $goals, seed: $seed"
             echo "=================================================="
-            python ./AD2C-Diversity-Testing/het_control/run_tasks/run_tag.py \
+            python -m experimental.run_tasks.run_tag \
                 model.desired_snd=$snd \
                 task.num_good_agents=$goals \
                 task.num_adversaries=3 \

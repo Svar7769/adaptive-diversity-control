@@ -5,7 +5,7 @@
 # and every frequency below is in rad/update.
 # Classical ESC needs both filter cutoffs below the dither frequency
 # (high_pass_cutoff < dither_frequency and low_pass_cutoff < dither_frequency).
-# For values derived from these rules, see het_control/run_tasks/run_esc_sweep.py.
+# For values derived from these rules, see adico/run_tasks/run_esc_sweep.py.
 esc_controller:
   control_group: "agents"
   initial_snd: 0.0

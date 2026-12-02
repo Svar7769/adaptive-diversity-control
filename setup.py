@@ -4,17 +4,17 @@
 from setuptools import find_namespace_packages, setup
 
 setup(
-    name="het_control",
+    name="adico",
     version="0.0.1",
-    description="Adaptive Diversity Control for cooperative MARL",
-    url="https://github.com/Svar7769/AD2C-Diversity",
+    description="ADiCo: adaptive diversity control for cooperative MARL via extremum seeking control",
+    url="https://github.com/Svar7769/adico",
     author="Svar Rajankumar Patel",
     author_email="svarrajankumar_patel@student.uml.edu",
     license="MIT",
     python_requires=">=3.10",
     # namespace discovery so the YAML-only conf/ folders are packaged without warnings
-    packages=find_namespace_packages(include=["het_control", "het_control.*"]),
-    package_data={"het_control.conf": ["*.yaml", "**/*.yaml"]},
+    packages=find_namespace_packages(include=["adico", "adico.*"]),
+    package_data={"adico.conf": ["*.yaml", "**/*.yaml"]},
     install_requires=[
         "torch==2.10.0",
         "torchvision==0.25.0",

@@ -5,23 +5,23 @@
 Runner script for Simple Tag task with ESC control.
 Fully dynamic - supports any Hydra override from command line.
 Example showing adversarial control group.
-Path: /home/spatel/Desktop/ad2c/AD2C-Diversity-Testing/
 """
 import sys
-from het_control.run import run_experiment
+from adico.run import run_experiment
+from pathlib import Path
 import yaml
 import os
 
 # =============================================================================
-# CONFIGURATION - Updated Paths for New System
+# CONFIGURATION
 # =============================================================================
 # Base directory for the project
-BASE_DIR = "/home/grad/doc/2027/spatel2/ad2c/AD2C-Diversity-Testing"
+BASE_DIR = str(Path(__file__).resolve().parents[2])
 
 # Paths
-ABS_CONFIG_PATH = f"{BASE_DIR}/het_control/conf"
+ABS_CONFIG_PATH = f"{BASE_DIR}/adico/conf"
 CONFIG_NAME = "tag_ippo_config"
-SAVE_PATH = "/home/grad/doc/2027/spatel2/ad2c/model_checkpoint/tag_ippo/"
+SAVE_PATH = f"{BASE_DIR}/model_checkpoint/tag_ippo/"
 
 # Default training parameters (can be overridden)
 DEFAULT_MAX_FRAMES = 12_000_000
@@ -29,7 +29,7 @@ DEFAULT_CHECKPOINT_INTERVAL = 12_000_000
 
 # ESC Controller Configuration
 USE_ESC = False  # Set to False to disable ESC
-ESC_CONFIG_FILE = f"{BASE_DIR}/het_control/conf/callback/escontroller.yaml"
+ESC_CONFIG_FILE = f"{BASE_DIR}/adico/conf/callback/escontroller.yaml"
 
 # Default ESC overrides (can be overridden from command line)
 DEFAULT_ESC_OVERRIDES = {

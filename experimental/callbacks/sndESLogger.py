@@ -6,8 +6,8 @@ import torch
 from tensordict import TensorDictBase
 from benchmarl.experiment import Experiment
 from benchmarl.experiment.callback import Callback
-from het_control.models.het_control_mlp_empirical import HetControlMlpEmpirical
-from het_control.callbacks.callback import get_het_model
+from adico.models.het_control_mlp_empirical import HetControlMlpEmpirical
+from adico.callbacks.callback import get_het_model
 
 
 class TrajectorySNDLoggerCallback(Callback):

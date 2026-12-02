@@ -6,7 +6,7 @@ Runner script for Balance task with ESC control.
 Fully dynamic - supports any Hydra override from command line.
 """
 import sys
-from het_control.run import run_experiment
+from adico.run import run_experiment
 import yaml
 from pathlib import Path
 
@@ -17,7 +17,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parents[2]
 
 # Paths
-CONFIG_PATH = f"{BASE_DIR}/het_control/conf"
+CONFIG_PATH = f"{BASE_DIR}/adico/conf"
 CONFIG_NAME = "balance_ippo_config"
 SAVE_PATH = f"{BASE_DIR}/model_checkpoint/balance_ippo/"
 
@@ -29,7 +29,7 @@ DEFAULT_CHECKPOINT_INTERVAL = 12_000_000
 
 # ESC Controller Configuration
 USE_ESC = True  # Set to False to disable ESC
-ESC_CONFIG_FILE = f"{BASE_DIR}/het_control/conf/callback/escontroller.yaml"
+ESC_CONFIG_FILE = f"{BASE_DIR}/adico/conf/callback/escontroller.yaml"
 
 # Default ESC overrides (can be overridden from command line)
 DEFAULT_ESC_OVERRIDES = {
