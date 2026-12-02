@@ -3,7 +3,7 @@ message: If you use this software, please cite the ADiCo paper below, and the Di
 title: "ADiCo: Adaptive Diversity Control via Extremum Seeking Control"
 type: software
 license: MIT
-repository-code: https://github.com/Svar7769/adico
+repository-code: https://github.com/Svar7769/adaptive-diversity-control
 url: https://svar7769.github.io/adico/
 authors:
   - family-names: Patel

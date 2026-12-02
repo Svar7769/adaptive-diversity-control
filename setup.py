@@ -7,7 +7,7 @@ setup(
     name="adico",
     version="0.0.1",
     description="ADiCo: adaptive diversity control for cooperative MARL via extremum seeking control",
-    url="https://github.com/Svar7769/adico",
+    url="https://github.com/Svar7769/adaptive-diversity-control",
     author="Svar Rajankumar Patel",
     author_email="svarrajankumar_patel@student.uml.edu",
     license="MIT",

@@ -12,13 +12,14 @@ Needs conda, git and g++.
 
 ```bash
 mkdir ADiCo && cd ADiCo
-git clone https://github.com/Svar7769/adico.git && cd adico
+git clone https://github.com/Svar7769/adaptive-diversity-control.git
+cd adaptive-diversity-control
 bash scripts/setup_linux.sh
 conda activate adico
 python -m adico.run_tasks.run_esc_sweep --task navigation --smoke   # 1-minute check
 ```
 
-Run all commands from inside `adico/`.
+Run all commands from inside `adaptive-diversity-control/`.
 
 ## Run
 
