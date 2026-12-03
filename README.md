@@ -1,14 +1,23 @@
 # ADiCo: Adaptive Diversity Control
 
-Extremum seeking control (ESC) tunes the team diversity target of
-[DiCo](https://github.com/proroklab/ControllingBehavioralDiversity) during
-multi-agent reinforcement learning, so no grid search over diversity levels is needed.
+ADiCo tunes how behaviourally different the agents in a multi-agent team are,
+while they learn. It builds on [DiCo](https://github.com/proroklab/ControllingBehavioralDiversity),
+which holds a team at a fixed diversity target (System Neural Diversity, SND), and
+adds **extremum seeking control (ESC)** to find a good target automatically
+instead of grid-searching it.
 
-[Paper](https://arxiv.org/abs/2610.18808) · [Project page](https://svar7769.github.io/adico/)
+[Paper (arXiv 2610.18808)](https://arxiv.org/abs/2610.18808) ·
+[Project page](https://svar7769.github.io/adico/)
 
-## Install (Linux + NVIDIA GPU)
+**How it works.** Training alternates between two timescales. Within each
+training epoch, the policies learn at a fixed SND target. After each evaluation,
+ESC perturbs the target slightly, estimates how team reward changes with it,
+and moves the target towards higher reward.
 
-Needs conda, git and g++.
+## Installation
+
+Tested on Ubuntu with an NVIDIA GPU. You need conda, git, g++ and an NVIDIA
+driver that supports CUDA 12.8 (version 570 or newer; check with `nvidia-smi`).
 
 ```bash
 mkdir ADiCo && cd ADiCo
@@ -16,36 +25,94 @@ git clone https://github.com/Svar7769/adaptive-diversity-control.git
 cd adaptive-diversity-control
 bash scripts/setup_linux.sh
 conda activate adico
-python -m adico.run_tasks.paper_exp.navigation --smoke   # 1-minute check
 ```
 
-Run all commands from inside `adaptive-diversity-control/`.
+The setup script takes about 10 to 15 minutes. It creates a conda env named
+`adico`, installs PyTorch 2.10, clones the tested versions of TensorDict,
+TorchRL, VMAS and BenchMARL next to this repo, and installs everything. To check
+the environment again later, run `python scripts/check_env.py`.
 
-## Run
+Then run a one-minute training test:
 
 ```bash
-# Paper experiments
-python -m adico.run_tasks.paper_exp.navigation --seed 0
-python -m adico.run_tasks.paper_exp.balance --seed 0
-
-# Other VMAS tasks, ESC presets A, B and C
-python -m adico.run_tasks.experimental.dispersion --config all --seed 0
+python -m adico.run_tasks.paper_exp.navigation --smoke
 ```
 
-```
-adico/run_tasks/
-  paper_exp/      navigation.py, balance.py (paper ESC settings)
-  experimental/   one file per other VMAS task, plus tag.py
-  esc_sweep.py    ESC presets A/B/C and the rules they are derived from
-  launcher.py     shared command line and training launch
+If it ends with `Experiment completed successfully`, you are ready.
+Run all commands from inside `adaptive-diversity-control/`.
+
+## Running experiments
+
+### Paper experiments
+
+Navigation and Balance with the ESC settings from the paper (12M frames each).
+
+```bash
+# Navigation, 3 agents. Number of goals = 3 - agents_with_same_goal + 1
+python -m adico.run_tasks.paper_exp.navigation --seed 0 task.agents_with_same_goal=1
+
+# Balance, 3 agents, load mass 2, 3 or 4
+python -m adico.run_tasks.paper_exp.balance --seed 0 task.n_agents=3 task.package_mass=4
 ```
 
-Every runner accepts `--seed`, `--device`, `--smoke`, `--dry-run` and Hydra
-overrides such as `task.n_agents=3`.
+The paper reports five seeds:
 
-Without a Weights & Biases account, add
-`experiment.create_json=true experiment.render=false 'experiment.loggers=[]'`
-to any run command.
+```bash
+for s in 0 1 2 3 4; do python -m adico.run_tasks.paper_exp.navigation --seed $s; done
+```
+
+### Other VMAS tasks
+
+Each task in `adico/run_tasks/experimental/` runs ADiCo with three ESC presets:
+A (baseline), B (larger perturbation, faster) and C (slower, smoother).
+
+```bash
+python -m adico.run_tasks.experimental.dispersion --config A --seed 0
+python -m adico.run_tasks.experimental.ball_passage --config all --seed 0   # A, B and C in turn
+```
+
+Available tasks: `ball_passage`, `ball_trajectory`, `buzz_wire`, `discovery`,
+`dispersion`, `football`, `reverse_transport`, `sampling` and `tag`. Tag runs
+plain DiCo unless you add `--esc`.
+
+### Common options
+
+| Option | Meaning |
+|---|---|
+| `--seed N` | Random seed |
+| `--device cuda:1` | Pick a GPU (default: the config's device, or CPU if no GPU) |
+| `--smoke` | Tiny run to check things work |
+| `--dry-run` | Print the settings and exit |
+| `--no-esc` | Paper runners only: plain DiCo at a fixed target |
+| `group.key=value` | Override any setting, e.g. `task.n_agents=4`, `model.desired_snd=0.5`, `experiment.lr=0.0001` |
+
+Runs log to Weights & Biases by default. Without an account, add
+`experiment.create_json=true experiment.render=false 'experiment.loggers=[]'`.
+
+### Where results go
+
+| Run | Folder |
+|---|---|
+| Paper experiments | `model_checkpoint/navigation_ippo/`, `model_checkpoint/balance_ippo/` |
+| Other tasks | `model_checkpoint/esc_sweep/<task>/cfg_<preset>_seed<N>/` |
+| Smoke tests | `model_checkpoint/smoke/` |
+
+## Repository layout
+
+```
+adico/
+  callbacks/esc_controller.py   ESC: perturbation, filters, gradient estimate, integrator
+  callbacks/esc_callback.py     updates the DiCo SND target after each evaluation
+  models/                       DiCo policy model
+  run.py                        builds and runs a BenchMARL experiment
+  run_tasks/
+    paper_exp/                  navigation.py, balance.py
+    experimental/               one file per other VMAS task
+    esc_sweep.py                ESC presets A/B/C and how their parameters are derived
+    launcher.py                 shared command line for all runners
+  conf/                         Hydra configs: tasks, algorithms, model, experiment
+scripts/                        setup_linux.sh, check_env.py
+```
 
 ## Citation
 
@@ -60,6 +127,12 @@ to any run command.
 }
 ```
 
+Please also cite DiCo (Bettini, Kortvelesy and Prorok, ICML 2024).
+
 ## License
 
-MIT for ADiCo's own code. Files from DiCo keep ProrokLab's notice; see [NOTICE.md](NOTICE.md).
+ADiCo's own code is MIT licensed. Files that come from DiCo keep ProrokLab's
+copyright notice and are not covered by the MIT license; see [NOTICE.md](NOTICE.md).
+Built on [BenchMARL](https://github.com/facebookresearch/BenchMARL),
+[TorchRL](https://github.com/pytorch/rl) and
+[VMAS](https://github.com/proroklab/VectorizedMultiAgentSimulator).
