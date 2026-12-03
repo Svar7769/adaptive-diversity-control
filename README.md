@@ -1,13 +1,28 @@
+<div align="center">
+
 # ADiCo: Adaptive Diversity Control
+
+**Optimizing Team Behavior via Extremum-seeking Control in Multi-agent Reinforcement Learning**
+
+[Svar Rajankumar Patel](YOUR_WEBSITE_URL) · Kshitij Jerath<br>
+EXA Lab, University of Massachusetts Lowell · IEEE CDC 2026
+
+[![Paper](https://img.shields.io/badge/arXiv-2610.18808-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2610.18808)
+[![Project page](https://img.shields.io/badge/Project-Page-2ea44f?logo=githubpages&logoColor=white)](https://svar7769.github.io/adico/)
+[![Website](https://img.shields.io/badge/Author-Website-0a66c2?logo=googlechrome&logoColor=white)](YOUR_WEBSITE_URL)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.10-EE4C2C?logo=pytorch&logoColor=white)
+
+<img src="https://svar7769.github.io/adico/assets/figures/adico-framework.svg" width="85%" alt="ADiCo framework: ESC tunes the DiCo SND target from evaluation reward">
+
+</div>
 
 ADiCo tunes how behaviourally different the agents in a multi-agent team are,
 while they learn. It builds on [DiCo](https://github.com/proroklab/ControllingBehavioralDiversity),
 which holds a team at a fixed diversity target (System Neural Diversity, SND), and
 adds **extremum seeking control (ESC)** to find a good target automatically
 instead of grid-searching it.
-
-[Paper (arXiv 2610.18808)](https://arxiv.org/abs/2610.18808) ·
-[Project page](https://svar7769.github.io/adico/)
 
 **How it works.** Training alternates between two timescales. Within each
 training epoch, the policies learn at a fixed SND target. After each evaluation,
